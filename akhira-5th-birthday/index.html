@@ -288,10 +288,11 @@
   .styles input:focus-visible + span { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
   .kid.picked .styles { grid-template-columns: 120px; }
   .kid.picked .styles label:not(.on) { display: none; }
-  .photo-pick { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-  .photo-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .photo-pick .pp-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px dashed rgba(154,92,255,.45); background: #fff; font-weight: 600; font-size: 15px; color: var(--purple); }
-  .photo-pick input:focus-visible + .pp-btn { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
+  .photo-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .photo-pick .pp-btn { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px dashed rgba(154,92,255,.45); background: #fff; font-weight: 600; font-size: 15px; color: var(--purple); cursor: pointer; }
+  .photo-pick .pp-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+  .photo-pick .pp-btn:focus-within { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
+  .photo-pick .pp-x { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 2px solid #ffd0e4; background: #fff5fa; color: #c0306f; cursor: pointer; }
   .photo-pick img { width: 56px; height: 56px; object-fit: cover; border-radius: 14px; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(63,33,99,.18); }
   .photo-note { margin: 0; padding: 12px 14px; border-radius: 16px; background: #eaf7ff; border: 2px solid #b8e2ff; font-size: 15px; line-height: 1.45; }
   @media (min-width: 520px) { .styles { grid-template-columns: repeat(4, 1fr); } }
@@ -758,7 +759,8 @@
         '<label class="field"><span>Kid’s name</span><input type="text" name="kid" maxlength="60" autocomplete="off" placeholder="e.g. Maya"></label>' +
         '<label class="field"><span>What do they love? <em>(one line)</em></span><input type="text" name="likes" maxlength="200" autocomplete="off" placeholder="e.g. unicorns, Elsa, soccer, dinosaurs"></label>' +
         '<div class="field"><span>Photo <em>(optional, a clear face photo works best)</em></span>' +
-          '<label class="photo-pick"><input type="file" name="photo" accept="image/*"><span class="pp-btn">📷 Add photo</span><img alt="" hidden></label></div>' +
+          '<div class="photo-pick"><img alt="" hidden><label class="pp-btn"><input type="file" name="photo" accept="image/*"><span>📷 Add photo</span></label>' +
+          '<button type="button" class="pp-x" hidden>✕ Remove</button></div></div>' +
         '<div class="style-head"><span>Pick a sticker style</span><button type="button" class="change">Change style</button></div>' +
         '<div class="styles" role="radiogroup" aria-label="Sticker style">' + STYLES.map(function (s) {
           var art = s.id === 'surprise' ? '<i aria-hidden="true">🎁</i>'
@@ -775,7 +777,8 @@
         var pick = e.target.closest('.photo-pick'), img = pick.querySelector('img'), file = e.target.files[0];
         if (img.src) URL.revokeObjectURL(img.src);
         img.hidden = !file; img.src = file ? URL.createObjectURL(file) : '';
-        pick.querySelector('.pp-btn').textContent = file ? '📷 Change photo' : '📷 Add photo';
+        pick.querySelector('.pp-btn span').textContent = file ? '📷 Change photo' : '📷 Add photo';
+        pick.querySelector('.pp-x').hidden = !file;
         return;
       }
       if (e.target.type !== 'radio') return;
@@ -787,6 +790,11 @@
       var k = e.target.closest('.kid');
       if (e.target.closest('.kid-x')) { k.remove(); renumber(); }
       else if (e.target.closest('.change')) { k.classList.remove('picked'); }
+      else if (e.target.closest('.pp-x')) {
+        var inp = k.querySelector('[name=photo]');
+        inp.value = '';
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     });
     $('add-kid').addEventListener('click', function () { addKid(true); });
 
