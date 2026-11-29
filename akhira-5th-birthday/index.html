@@ -288,6 +288,11 @@
   .styles input:focus-visible + span { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
   .kid.picked .styles { grid-template-columns: 120px; }
   .kid.picked .styles label:not(.on) { display: none; }
+  .photo-pick { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .photo-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .photo-pick .pp-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px dashed rgba(154,92,255,.45); background: #fff; font-weight: 600; font-size: 15px; color: var(--purple); }
+  .photo-pick input:focus-visible + .pp-btn { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
+  .photo-pick img { width: 56px; height: 56px; object-fit: cover; border-radius: 14px; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(63,33,99,.18); }
   .photo-note { margin: 0; padding: 12px 14px; border-radius: 16px; background: #eaf7ff; border: 2px solid #b8e2ff; font-size: 15px; line-height: 1.45; }
   @media (min-width: 520px) { .styles { grid-template-columns: repeat(4, 1fr); } }
 
@@ -479,7 +484,7 @@
         <div id="kids"></div>
         <button class="btn btn-ghost" type="button" id="add-kid">＋ Add another kid</button>
 
-        <p class="photo-note">📸 Please also text Kiran or Harika a clear photo of each kid. The stickers are made from it.</p>
+        <p class="photo-note">📸 The stickers are made from a photo of each kid. Add one above, or text it to Kiran or Harika. Photos are private and only seen by us.</p>
 
         <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 
@@ -752,6 +757,8 @@
         '<div class="kid-head"><h3></h3><button type="button" class="kid-x" aria-label="Remove this kid">✕</button></div>' +
         '<label class="field"><span>Kid’s name</span><input type="text" name="kid" maxlength="60" autocomplete="off" placeholder="e.g. Maya"></label>' +
         '<label class="field"><span>What do they love? <em>(one line)</em></span><input type="text" name="likes" maxlength="200" autocomplete="off" placeholder="e.g. unicorns, Elsa, soccer, dinosaurs"></label>' +
+        '<div class="field"><span>Photo <em>(optional, a clear face photo works best)</em></span>' +
+          '<label class="photo-pick"><input type="file" name="photo" accept="image/*"><span class="pp-btn">📷 Add photo</span><img alt="" hidden></label></div>' +
         '<div class="style-head"><span>Pick a sticker style</span><button type="button" class="change">Change style</button></div>' +
         '<div class="styles" role="radiogroup" aria-label="Sticker style">' + STYLES.map(function (s) {
           var art = s.id === 'surprise' ? '<i aria-hidden="true">🎁</i>'
@@ -764,6 +771,13 @@
     }
 
     kidsBox.addEventListener('change', function (e) {
+      if (e.target.type === 'file') {
+        var pick = e.target.closest('.photo-pick'), img = pick.querySelector('img'), file = e.target.files[0];
+        if (img.src) URL.revokeObjectURL(img.src);
+        img.hidden = !file; img.src = file ? URL.createObjectURL(file) : '';
+        pick.querySelector('.pp-btn').textContent = file ? '📷 Change photo' : '📷 Add photo';
+        return;
+      }
       if (e.target.type !== 'radio') return;
       var k = e.target.closest('.kid');
       Array.prototype.forEach.call(k.querySelectorAll('.styles label'), function (l) { l.classList.toggle('on', l.contains(e.target)); });
@@ -793,27 +807,78 @@
         if (!kid && !likes && !picked && all.length > 1) continue; // untouched extra block
         if (!kid) return fail('Please add Kid ' + (j + 1) + '’s name', k);
         if (!picked) return fail('Please pick a sticker style for ' + kid, k);
-        rows.push({ party_slug: PARTY_SLUG, family: family, kid_name: kid, likes: likes || null, style: picked.value });
+        var file = k.querySelector('[name=photo]').files[0];
+        if (file && file.size > 25 * 1024 * 1024) return fail('That photo of ' + kid + ' is too big. Please pick a smaller one.', k);
+        rows.push({ party_slug: PARTY_SLUG, family: family, kid_name: kid, likes: likes || null, style: picked.value, _file: file });
       }
       if (!rows.length) return fail('Please add your kid’s name', all[0]);
       if (!db) return fail('Sticker picks couldn’t load on this network. Please try again in a bit.');
 
-      btn.disabled = true; msg.textContent = 'Saving…';
-      db.from('party_sticker_picks').insert(rows).then(function (res) {
+      btn.disabled = true;
+      var withPhoto = rows.filter(function (r) { return r._file; });
+      msg.textContent = withPhoto.length ? 'Uploading ' + (withPhoto.length === 1 ? 'photo' : withPhoto.length + ' photos') + '…' : 'Saving…';
+      withPhoto.reduce(function (p, r) {
+        return p.then(function () { return uploadPhoto(r._file).then(function (path) { r.photo_path = path; }); });
+      }, Promise.resolve()).then(function () {
+        msg.textContent = 'Saving…';
+        return db.from('party_sticker_picks').insert(rows.map(function (r) {
+          var out = { party_slug: r.party_slug, family: r.family, kid_name: r.kid_name, likes: r.likes, style: r.style };
+          if (r.photo_path) out.photo_path = r.photo_path;
+          return out;
+        }));
+      }, function () {
+        throw { photo: true };
+      }).then(function (res) {
         btn.disabled = false;
         if (res.error) { msg.textContent = 'Oops, that didn’t go through. Please try again.'; return; }
         msg.textContent = '';
         var names = rows.map(function (r) { return r.kid_name; });
-        var list = names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0];
-        $('sticker-thanks-text').textContent = 'Sticker picks saved for ' + list + '! Don’t forget to text us a photo of each kid 📸';
+        var join = function (n) { return n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n[n.length - 1] : n[0]; };
+        var noPhoto = rows.filter(function (r) { return !r.photo_path; }).map(function (r) { return r.kid_name; });
+        $('sticker-thanks-text').textContent = 'Sticker picks saved for ' + join(names) + '!' +
+          (noPhoto.length ? ' Don’t forget to text us a photo of ' + join(noPhoto) + ' 📸' : ' Thanks for the photo' + (rows.length > 1 ? 's' : '') + ' 📸');
         var b = btn.getBoundingClientRect(); // measure before the form is hidden
         form.hidden = true; thanks.hidden = false;
         window.sparkleBurst({ count: 140, x: b.left + b.width / 2, y: Math.max(80, Math.min(b.top, innerHeight * .6)) });
         thanks.scrollIntoView({ block: 'center' });
-      }, function () {
-        btn.disabled = false; msg.textContent = 'Network hiccup. Please try again.';
+      }).catch(function (err) {
+        btn.disabled = false;
+        msg.textContent = err && err.photo
+          ? 'The photo didn’t upload. Please try again, or remove it and text it to us instead.'
+          : 'Network hiccup. Please try again.';
       });
     });
+
+    // Shrink to max 1600px JPEG before upload (also drops location data); fall back to the original file
+    var PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
+    function shrink(file) {
+      if (!window.createImageBitmap) return Promise.reject();
+      return createImageBitmap(file).then(function (bmp) {
+        var s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        return new Promise(function (ok, no) { cv.toBlob(function (b) { b ? ok(b) : no(); }, 'image/jpeg', 0.85); });
+      });
+    }
+    function uuid() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+      var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+      return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    }
+    function uploadPhoto(file) {
+      return shrink(file).then(function (blob) { return { blob: blob, type: 'image/jpeg' }; }, function () {
+        if (!PHOTO_TYPES[file.type] || file.size > 10 * 1024 * 1024) throw new Error('unsupported photo');
+        return { blob: file, type: file.type };
+      }).then(function (p) {
+        var path = PARTY_SLUG + '/' + uuid() + '.' + PHOTO_TYPES[p.type];
+        return db.storage.from('party-photos').upload(path, p.blob, { contentType: p.type, upsert: false }).then(function (res) {
+          if (res.error) throw res.error;
+          return path;
+        });
+      });
+    }
 
     $('sticker-again').addEventListener('click', function () {
       thanks.hidden = true; form.hidden = false; familyInput.focus();

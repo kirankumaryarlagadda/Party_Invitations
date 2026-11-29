@@ -8,6 +8,7 @@ Static invitation pages, one folder per party, deployed by Vercel from `main`. N
 shared/supabase-config.js      Supabase URL + public anon key, used by every invite
 supabase/party_rsvps.sql       the one RSVP table for all parties (keyed by party_slug)
 supabase/party_sticker_picks.sql  optional per-kid sticker picks (what they love + style); additive, run after party_rsvps.sql
+supabase/party_photos.sql      optional kid photos: nullable photo_path column + private party-photos bucket (guests upload only, admins download)
 ```
 
 ## RSVPs
@@ -19,7 +20,7 @@ supabase/party_sticker_picks.sql  optional per-kid sticker picks (what they love
 ### One-time Supabase setup
 
 1. Create a new Supabase project (e.g. `party-invitations`).
-2. SQL editor → run `supabase/party_rsvps.sql` (and `supabase/party_sticker_picks.sql` if the invite has sticker picks).
+2. SQL editor → run `supabase/party_rsvps.sql` (then `supabase/party_sticker_picks.sql` and `supabase/party_photos.sql` if the invite has sticker picks).
 3. Authentication → Users → **Add user** with your admin email + password (auto-confirm).
 4. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up".
 5. Settings → API → copy Project URL + `anon` public key into `shared/supabase-config.js`.
