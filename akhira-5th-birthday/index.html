@@ -259,6 +259,38 @@
   .thanks-waiver[hidden] { display: none; }
   .thanks-waiver .btn { margin-top: 10px; }
 
+  /* Sticker picks */
+  [hidden] { display: none !important; }
+  .sticker-note {
+    display: inline-block; margin-top: 8px; padding: 8px 14px; border-radius: 999px;
+    background: var(--pink-soft); border: 2px solid rgba(255,95,168,.45); color: #a3246a; font-size: 14px; font-weight: 600; text-decoration: none;
+  }
+  .thanks .next { margin: 0 0 16px; }
+  #kids { display: grid; gap: 14px; }
+  .kid { display: grid; gap: 12px; padding: 14px; border-radius: 20px; border: 2px solid var(--line); background: #fffbfe; scroll-margin-top: 16px; }
+  .kid-head { display: flex; justify-content: space-between; align-items: center; }
+  .kid-head h3 { margin: 0; font-size: 17px; color: var(--purple); }
+  .kid-x { font: inherit; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #f3ecff; color: var(--purple); cursor: pointer; }
+  .style-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+  .style-head button { font: inherit; font-size: 14px; font-weight: 600; color: var(--purple); background: none; border: 0; padding: 4px 0; cursor: pointer; }
+  .kid:not(.picked) .style-head button { display: none; }
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .styles label { position: relative; }
+  .styles input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .styles span {
+    display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 4px 4px 6px; cursor: pointer;
+    border-radius: 14px; border: 2px solid var(--line); background: #fff;
+    font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center;
+  }
+  .styles img, .styles .surprise i { display: block; width: 100%; height: auto; aspect-ratio: 240 / 304; border-radius: 10px; background: #f4ecff; }
+  .styles .surprise i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 36px; background: linear-gradient(135deg, #ffe3f1, #e9ddff); }
+  .styles input:checked + span { border-color: var(--pink); background: var(--pink-soft); box-shadow: 0 0 0 3px rgba(255,95,168,.25); }
+  .styles input:focus-visible + span { box-shadow: 0 0 0 4px rgba(154,92,255,.25); }
+  .kid.picked .styles { grid-template-columns: 120px; }
+  .kid.picked .styles label:not(.on) { display: none; }
+  .photo-note { margin: 0; padding: 12px 14px; border-radius: 16px; background: #eaf7ff; border: 2px solid #b8e2ff; font-size: 15px; line-height: 1.45; }
+  @media (min-width: 520px) { .styles { grid-template-columns: repeat(4, 1fr); } }
+
   footer { text-align: center; margin: 22px 0 0; font-size: 14px; color: var(--ink-soft); }
 
   /* sticky RSVP bar (phones) */
@@ -373,6 +405,7 @@
         <a href="/akhira-5th-birthday/akhira-5th-birthday.ics">Apple / Outlook</a>
       </div>
       <a class="waiver-note" href="#waiver">📝 Waiver required for everyone — please sign before you come</a>
+      <br><a class="sticker-note" href="#stickers">🎨 New: pick a sticker style for your kids</a>
     </section>
 
     <!-- ================= RSVP ================= -->
@@ -427,7 +460,37 @@
         <p id="thanks-text"></p>
         <p class="thanks-waiver" id="thanks-waiver">One more step: Hooray needs a waiver for everyone coming.<br>
           <a class="btn btn-primary" href="https://www.hoorayplaycenter.com/online-waiver" target="_blank" rel="noopener">📝 Sign the waiver</a></p>
+        <p class="next" id="thanks-stickers"><a class="btn btn-primary" href="#stickers">🎨 Next: pick stickers for your kids</a></p>
         <button class="btn btn-ghost" type="button" id="again">Change my answer</button>
+      </div>
+    </section>
+
+    <!-- ================= STICKER PICKS ================= -->
+    <section class="card" id="stickers" aria-labelledby="stickers-title">
+      <h2 id="stickers-title">Sticker picks 🎨</h2>
+      <p class="lead">Akhira is making a custom sticker sheet for every kid coming! Tell us what each kid loves and pick a style.</p>
+
+      <form id="sticker-form" novalidate>
+        <label class="field">
+          <span>Your name <em>(same as on your RSVP)</em></span>
+          <input type="text" name="family" required maxlength="80" autocomplete="name" placeholder="e.g. Maya &amp; family">
+        </label>
+
+        <div id="kids"></div>
+        <button class="btn btn-ghost" type="button" id="add-kid">＋ Add another kid</button>
+
+        <p class="photo-note">📸 Please also text Kiran or Harika a clear photo of each kid. The stickers are made from it.</p>
+
+        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <button class="btn btn-primary btn-wide" type="submit">🎨 Save sticker picks</button>
+        <p class="form-msg" id="sticker-msg" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="thanks" id="sticker-thanks" hidden>
+        <div class="big">Yay! 🎉</div>
+        <p id="sticker-thanks-text"></p>
+        <button class="btn btn-ghost" type="button" id="sticker-again">Add or change picks</button>
       </div>
     </section>
 
@@ -563,8 +626,9 @@
   (function () {
     var bar = document.getElementById('sticky');
     if (!('IntersectionObserver' in window)) return;
-    var heroVisible = true, rsvpVisible = false;
-    function update() { bar.classList.toggle('show', !heroVisible && !rsvpVisible); }
+    var heroVisible = true, rsvpVisible = false, stickersVisible = false;
+    function update() { bar.classList.toggle('show', !heroVisible && !rsvpVisible && !stickersVisible); }
+    new IntersectionObserver(function (e) { stickersVisible = e[0].isIntersecting; update(); }).observe(document.getElementById('stickers'));
     new IntersectionObserver(function (e) { heroVisible = e[0].isIntersecting; update(); }).observe(document.querySelector('.hero .cta'));
     new IntersectionObserver(function (e) { rsvpVisible = e[0].isIntersecting; update(); }).observe(document.getElementById('rsvp'));
   })();
@@ -632,6 +696,8 @@
           : attending === 'maybe' ? 'Thanks, ' + name + ' — hope you can make it!'
           : 'We’ll miss you, ' + name + '. Thanks for letting us know.';
         document.getElementById('thanks-waiver').hidden = attending === 'no';
+        document.getElementById('thanks-stickers').hidden = attending === 'no' || !row.kids;
+        document.dispatchEvent(new CustomEvent('rsvp:done', { detail: row }));
         var b = btn.getBoundingClientRect(); // measure before the form is hidden
         form.hidden = true; thanks.hidden = false;
         if (attending !== 'no') {
@@ -646,6 +712,122 @@
     document.getElementById('again').addEventListener('click', function () {
       thanks.hidden = true; form.hidden = false; nameInput.focus();
     });
+  })();
+</script>
+<script src="/akhira-5th-birthday/styles.js"></script>
+<script>
+  // Sticker picks -> Supabase party_sticker_picks (insert-only for guests; see supabase/party_sticker_picks.sql)
+  (function () {
+    var PARTY_SLUG = 'akhira-5th-birthday';
+    var MAX_KIDS = 8;
+    var STYLES = window.STICKER_STYLES || [];
+    var $ = function (id) { return document.getElementById(id); };
+    var form = $('sticker-form'), kidsBox = $('kids'), msg = $('sticker-msg'), thanks = $('sticker-thanks');
+    var btn = form.querySelector('[type=submit]');
+    var familyInput = form.elements.namedItem('family');
+    var seq = 0;
+
+    var cfg = window.PARTY_SUPABASE || {};
+    var db = (window.supabase && cfg.anonKey && !/PASTE_/.test(cfg.anonKey + cfg.url))
+      ? window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: false } })
+      : null;
+
+    function kids() { return Array.prototype.slice.call(kidsBox.querySelectorAll('.kid')); }
+
+    function renumber() {
+      var all = kids();
+      all.forEach(function (k, j) {
+        k.querySelector('h3').textContent = 'Kid ' + (j + 1);
+        k.querySelector('.kid-x').hidden = all.length === 1;
+      });
+      $('add-kid').hidden = all.length >= MAX_KIDS;
+    }
+
+    function addKid(focus) {
+      if (kids().length >= MAX_KIDS) return;
+      var i = ++seq;
+      var el = document.createElement('div');
+      el.className = 'kid';
+      el.innerHTML =
+        '<div class="kid-head"><h3></h3><button type="button" class="kid-x" aria-label="Remove this kid">✕</button></div>' +
+        '<label class="field"><span>Kid’s name</span><input type="text" name="kid" maxlength="60" autocomplete="off" placeholder="e.g. Maya"></label>' +
+        '<label class="field"><span>What do they love? <em>(one line)</em></span><input type="text" name="likes" maxlength="200" autocomplete="off" placeholder="e.g. unicorns, Elsa, soccer, dinosaurs"></label>' +
+        '<div class="style-head"><span>Pick a sticker style</span><button type="button" class="change">Change style</button></div>' +
+        '<div class="styles" role="radiogroup" aria-label="Sticker style">' + STYLES.map(function (s) {
+          var art = s.id === 'surprise' ? '<i aria-hidden="true">🎁</i>'
+            : '<img src="/akhira-5th-birthday/styles/' + s.id + '.webp" width="240" height="304" alt="" loading="lazy" decoding="async">';
+          return '<label><input type="radio" name="style-' + i + '" value="' + s.id + '"><span' + (s.id === 'surprise' ? ' class="surprise"' : '') + '>' + art + s.name + '</span></label>';
+        }).join('') + '</div>';
+      kidsBox.appendChild(el);
+      renumber();
+      if (focus) el.querySelector('[name=kid]').focus();
+    }
+
+    kidsBox.addEventListener('change', function (e) {
+      if (e.target.type !== 'radio') return;
+      var k = e.target.closest('.kid');
+      Array.prototype.forEach.call(k.querySelectorAll('.styles label'), function (l) { l.classList.toggle('on', l.contains(e.target)); });
+      k.classList.add('picked');
+    });
+    kidsBox.addEventListener('click', function (e) {
+      var k = e.target.closest('.kid');
+      if (e.target.closest('.kid-x')) { k.remove(); renumber(); }
+      else if (e.target.closest('.change')) { k.classList.remove('picked'); }
+    });
+    $('add-kid').addEventListener('click', function () { addKid(true); });
+
+    function fail(text, el) { msg.textContent = text; if (el) { el.scrollIntoView({ block: 'center' }); } }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (form.elements.namedItem('website').value) return; // bot
+      var family = familyInput.value.trim();
+      if (!family) { familyInput.focus(); return fail('Please tell us your name 🦄'); }
+
+      var rows = [], all = kids();
+      for (var j = 0; j < all.length; j++) {
+        var k = all[j];
+        var kid = k.querySelector('[name=kid]').value.trim();
+        var likes = k.querySelector('[name=likes]').value.trim();
+        var picked = k.querySelector('.styles input:checked');
+        if (!kid && !likes && !picked && all.length > 1) continue; // untouched extra block
+        if (!kid) return fail('Please add Kid ' + (j + 1) + '’s name', k);
+        if (!picked) return fail('Please pick a sticker style for ' + kid, k);
+        rows.push({ party_slug: PARTY_SLUG, family: family, kid_name: kid, likes: likes || null, style: picked.value });
+      }
+      if (!rows.length) return fail('Please add your kid’s name', all[0]);
+      if (!db) return fail('Sticker picks couldn’t load on this network. Please try again in a bit.');
+
+      btn.disabled = true; msg.textContent = 'Saving…';
+      db.from('party_sticker_picks').insert(rows).then(function (res) {
+        btn.disabled = false;
+        if (res.error) { msg.textContent = 'Oops, that didn’t go through. Please try again.'; return; }
+        msg.textContent = '';
+        var names = rows.map(function (r) { return r.kid_name; });
+        var list = names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0];
+        $('sticker-thanks-text').textContent = 'Sticker picks saved for ' + list + '! Don’t forget to text us a photo of each kid 📸';
+        var b = btn.getBoundingClientRect(); // measure before the form is hidden
+        form.hidden = true; thanks.hidden = false;
+        window.sparkleBurst({ count: 140, x: b.left + b.width / 2, y: Math.max(80, Math.min(b.top, innerHeight * .6)) });
+        thanks.scrollIntoView({ block: 'center' });
+      }, function () {
+        btn.disabled = false; msg.textContent = 'Network hiccup. Please try again.';
+      });
+    });
+
+    $('sticker-again').addEventListener('click', function () {
+      thanks.hidden = true; form.hidden = false; familyInput.focus();
+    });
+
+    // Right after an RSVP: carry the name over and add one block per kid
+    document.addEventListener('rsvp:done', function (e) {
+      var r = e.detail || {};
+      if (r.attending === 'no' || !r.kids) return;
+      if (!familyInput.value.trim()) familyInput.value = r.name || '';
+      while (kids().length < Math.min(r.kids, MAX_KIDS)) addKid();
+    });
+
+    addKid();
   })();
 </script>
 <noscript><p style="text-align:center;padding:16px">Please enable JavaScript to RSVP.</p></noscript>
